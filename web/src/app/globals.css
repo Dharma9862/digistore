@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+@keyframes dm-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-dm-marquee {
+  display: flex;
+  width: max-content;
+  animation: dm-marquee 38s linear infinite;
+}
+
+.animate-dm-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* Site-wide interactive button hover, click animation & highlight */
+button:not(:disabled),
+[role="button"] {
+  cursor: pointer;
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease,
+    border-color 180ms ease,
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+button:not(:disabled):hover,
+[role="button"]:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px -6px rgba(99, 102, 241, 0.45);
+}
+
+button:not(:disabled):active,
+[role="button"]:active {
+  transform: scale(0.96);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.45), 0 8px 24px -4px rgba(99, 102, 241, 0.55);
+}
+
+button:not(:disabled):focus-visible,
+[role="button"]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.55);
+}
