@@ -1,0 +1,30 @@
+# LiteSpeed Web Server (LSCache + Gzip/Brotli + Node.js/Next.js Proxy) for Hostinger
+<IfModule LiteSpeed>
+  CacheLookup on
+  RewriteEngine On
+
+  # Bypass cache for authenticated, admin, seller, cart, and mutation requests
+  RewriteCond %{REQUEST_METHOD} !^(GET|HEAD)$ [OR]
+  RewriteCond %{REQUEST_URI} ^/api/v1/(auth|cart|orders|seller|admin|ai|tickets|returns) [OR]
+  RewriteCond %{REQUEST_URI} ^/(admin|seller|dashboard|cart|login)
+  RewriteRule .* - [E=Cache-Control:no-cache]
+
+  # Cache public catalog API & landing pages in LiteSpeed Cache for 60s
+  RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+  RewriteCond %{REQUEST_URI} ^/(|marketplace|pricing|products/.*|store/.*|api/v1/products.*)$
+  RewriteRule .* - [E=Cache-Control:max-age=60]
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/plain text/css application/javascript application/json image/svg+xml
+</IfModule>
+
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 1 year"
+  ExpiresByType application/javascript "access plus 1 year"
+  ExpiresByType image/png "access plus 1 month"
+  ExpiresByType image/jpeg "access plus 1 month"
+  ExpiresByType image/webp "access plus 1 month"
+  ExpiresByType image/svg+xml "access plus 1 month"
+</IfModule>

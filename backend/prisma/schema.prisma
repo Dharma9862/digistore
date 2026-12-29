@@ -1,0 +1,444 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  SELLER
+  ADMIN
+}
+
+enum PayoutMethod {
+  UPI
+  BANK
+}
+
+enum LicenseType {
+  PERSONAL
+  COMMERCIAL
+  EXTENDED
+}
+
+enum ProductType {
+  DIGITAL
+  PHYSICAL
+}
+
+enum ProductStatus {
+  DRAFT
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  COD_PENDING
+  SHIPPED
+  DELIVERED
+  FAILED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  RAZORPAY
+  COD
+}
+
+enum ReturnStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  REFUNDED
+}
+
+enum PayoutStatus {
+  REQUESTED
+  PROCESSING
+  COMPLETED
+  REJECTED
+}
+
+model User {
+  id           String         @id @default(cuid())
+  name         String
+  email        String         @unique
+  passwordHash String
+  role         Role           @default(USER)
+  avatarUrl     String?
+  isActive      Boolean        @default(true)
+  emailVerified Boolean        @default(false)
+  loyaltyPoints  Int             @default(0)
+  referralCode   String?         @unique
+  referredById   String?
+  membershipPlan String?
+  fcmToken       String?
+  createdAt      DateTime        @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  sellerProfile  SellerProfile?
+  orders         Order[]
+  reviews        Review[]
+  wishlistItems  WishlistItem[]
+  cartItems      CartItem[]
+  returnRequests ReturnRequest[]
+  notifications  Notification[]
+  tickets        SupportTicket[]
+  ticketMessages TicketMessage[]
+  followedStores SellerFollow[]
+}
+
+model SellerProfile {
+  id                String       @id @default(cuid())
+  userId            String       @unique
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storeName         String
+  slug              String       @unique
+  bio               String?      @db.Text
+  logoUrl           String?
+  bannerUrl         String?
+  isPlatformOwner   Boolean      @default(false)
+  commissionRate    Decimal?     @db.Decimal(5, 2)
+  payoutMethod      PayoutMethod @default(UPI)
+  upiId             String?
+  bankAccountName   String?
+  bankAccountNumber String?
+  bankIfsc          String?
+  availableBalance           Decimal       @default(0) @db.Decimal(12, 2)
+  pendingBalance             Decimal       @default(0) @db.Decimal(12, 2)
+  totalEarned                Decimal       @default(0) @db.Decimal(12, 2)
+  isVerified                 Boolean       @default(false)
+  whatsappHelpline           String?
+  physicalSubscriptionActive Boolean       @default(false)
+  physicalSubscriptionPlan   String?
+  physicalSubscriptionEndsAt DateTime?
+  createdAt                  DateTime      @default(now())
+  updatedAt                  DateTime      @updatedAt
+
+  products          Product[]
+  orderItems        OrderItem[]
+  payouts           Payout[]
+  subscriptions     SellerSubscription[]
+  coupons           Coupon[]
+  followers         SellerFollow[]
+}
+
+model Category {
+  id                  String        @id @default(cuid())
+  name                String
+  slug                String        @unique
+  description         String?
+  icon                String?
+  status              ProductStatus @default(APPROVED)
+  requestedBySellerId String?
+  products            Product[]
+}
+
+model Product {
+  id               String        @id @default(cuid())
+  sellerId         String
+  seller           SellerProfile @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  categoryId       String?
+  category         Category?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  title            String
+  slug             String        @unique
+  shortDescription String        @db.VarChar(300)
+  description      String        @db.Text
+  price            Decimal       @db.Decimal(10, 2)
+  compareAtPrice   Decimal?      @db.Decimal(10, 2)
+  flashSalePrice   Decimal?      @db.Decimal(10, 2)
+  flashSaleEndsAt  DateTime?
+  wholesaleMinQty  Int?
+  wholesalePrice   Decimal?      @db.Decimal(10, 2)
+  videoUrl         String?
+  isBundle         Boolean       @default(false)
+  isSponsored      Boolean       @default(false)
+  currency         String        @default("INR")
+  thumbnailUrl     String
+  previewImages    Json?
+  demoUrl          String?
+  productType      ProductType   @default(DIGITAL)
+  fileKey          String?
+  fileName         String?
+  fileSizeBytes    Int           @default(0)
+  additionalFiles  Json?
+  stockQuantity    Int?
+  lowStockAlertAt  Int           @default(5)
+  barcode          String?
+  weightGrams      Int?
+  dimensions       String?
+  shippingInfo     String?       @db.Text
+  version          String        @default("1.0.0")
+  changelog        String?       @db.Text
+  licenseType      LicenseType   @default(PERSONAL)
+  status           ProductStatus @default(PENDING)
+  isFeatured       Boolean       @default(false)
+  downloadsCount   Int           @default(0)
+  ratingAvg        Decimal       @default(0) @db.Decimal(3, 2)
+  ratingCount      Int           @default(0)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  orderItems    OrderItem[]
+  reviews       Review[]
+  variants      ProductVariant[]
+  wishlistItems WishlistItem[]
+  cartItems     CartItem[]
+}
+
+model ProductVariant {
+  id            String  @id @default(cuid())
+  productId     String
+  product       Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku           String?
+  size          String?
+  color         String?
+  priceOverride Decimal? @db.Decimal(10, 2)
+  stockQuantity Int     @default(0)
+}
+
+model Order {
+  id                String        @id @default(cuid())
+  orderNumber       String        @unique
+  buyerId           String
+  buyer             User          @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  subtotalAmount    Decimal       @default(0) @db.Decimal(12, 2)
+  discountAmount    Decimal       @default(0) @db.Decimal(12, 2)
+  shippingFee       Decimal       @default(0) @db.Decimal(10, 2)
+  gstAmount         Decimal       @default(0) @db.Decimal(12, 2)
+  totalAmount       Decimal       @db.Decimal(12, 2)
+  couponCode        String?
+  paymentMethod     PaymentMethod @default(RAZORPAY)
+  currency          String        @default("INR")
+  status            OrderStatus   @default(PENDING)
+  razorpayOrderId   String?       @unique
+  razorpayPaymentId String?
+  razorpaySignature String?
+  shippingAddress   Json?
+  trackingNumber    String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  items          OrderItem[]
+  returnRequests ReturnRequest[]
+}
+
+model OrderItem {
+  id                 String        @id @default(cuid())
+  orderId            String
+  order              Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId          String
+  product            Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  sellerId           String
+  seller             SellerProfile @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+  price              Decimal       @db.Decimal(10, 2)
+  platformCommission Decimal       @db.Decimal(10, 2)
+  sellerEarning      Decimal       @db.Decimal(10, 2)
+  licenseKey         String        @unique
+  variantInfo        String?
+  downloadCount      Int           @default(0)
+  maxDownloads       Int           @default(10)
+  createdAt          DateTime      @default(now())
+}
+
+model Payout {
+  id             String       @id @default(cuid())
+  sellerId       String
+  seller         SellerProfile @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  amount         Decimal      @db.Decimal(12, 2)
+  status         PayoutStatus @default(REQUESTED)
+  payoutMethod   PayoutMethod
+  payoutDetails  Json
+  transactionRef String?
+  adminNote      String?
+  requestedAt    DateTime     @default(now())
+  processedAt    DateTime?
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating    Int
+  comment   String?  @db.Text
+  createdAt DateTime @default(now())
+
+  @@unique([productId, userId])
+}
+
+model PlatformSetting {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String @db.Text
+}
+
+model SellerSubscription {
+  id                String        @id @default(cuid())
+  sellerId          String
+  seller            SellerProfile @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  plan              String
+  amount            Decimal       @db.Decimal(10, 2)
+  status            OrderStatus   @default(PENDING)
+  razorpayOrderId   String?       @unique
+  razorpayPaymentId String?
+  startsAt          DateTime?
+  endsAt            DateTime?
+  createdAt         DateTime      @default(now())
+}
+
+model WishlistItem {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId])
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId String?
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, productId, variantId])
+}
+
+model Coupon {
+  id              String         @id @default(cuid())
+  code            String         @unique
+  discountPercent Int
+  maxDiscount     Decimal?       @db.Decimal(10, 2)
+  minOrderAmount  Decimal?       @db.Decimal(10, 2)
+  usageLimit      Int?
+  usedCount       Int            @default(0)
+  expiresAt       DateTime?
+  isActive        Boolean        @default(true)
+  sellerId        String?
+  seller          SellerProfile? @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  createdAt       DateTime       @default(now())
+}
+
+model ReturnRequest {
+  id        String       @id @default(cuid())
+  orderId   String
+  order     Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reason    String       @db.Text
+  status    ReturnStatus @default(REQUESTED)
+  adminNote String?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String   @db.Text
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model SupportTicket {
+  id        String          @id @default(cuid())
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject   String
+  status    String          @default("OPEN")
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  messages  TicketMessage[]
+}
+
+model TicketMessage {
+  id        String        @id @default(cuid())
+  ticketId  String
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User          @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  message   String        @db.Text
+  createdAt DateTime      @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String
+  action     String
+  targetType String
+  targetId   String?
+  details    Json?
+  createdAt  DateTime @default(now())
+}
+
+model OtpCode {
+  id        String   @id @default(cuid())
+  email     String
+  code      String
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model SellerFollow {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sellerId  String
+  seller    SellerProfile @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+
+  @@unique([userId, sellerId])
+}
+
+model CopyrightReport {
+  id            String   @id @default(cuid())
+  productId     String
+  reporterEmail String
+  reason        String   @db.Text
+  status        String   @default("OPEN")
+  createdAt     DateTime @default(now())
+}
+
+model BannerAd {
+  id        String   @id @default(cuid())
+  title     String
+  imageUrl  String
+  linkUrl   String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model Warehouse {
+  id        String   @id @default(cuid())
+  sellerId  String
+  name      String
+  city      String
+  address   String
+  createdAt DateTime @default(now())
+}
+
+model ChatMessage {
+  id         String   @id @default(cuid())
+  senderId   String
+  receiverId String
+  productId  String?
+  message    String   @db.Text
+  createdAt  DateTime @default(now())
+}
